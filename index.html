@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VULTRAVIS</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;color:#fff;font-family:system-ui,Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{letter-spacing:6px;font-size:28px;margin-top:8px}
+.sub{opacity:.6;font-size:12px;letter-spacing:2px}
+#reactor{width:190px;height:190px;border-radius:50%;border:4px solid #22d3ee;box-shadow:0 0 70px #22d3ee66;display:flex;align-items:center;justify-content:center;flex-direction:column;margin:18px 0;animation:pulse 2s infinite;text-align:center}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+#vmark{font-size:64px;font-weight:900;line-height:1}
+#modeLabel{letter-spacing:4px;font-weight:700;font-size:13px}
+#status{font-size:11px;opacity:.7}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px 0}
+button{padding:10px 18px;border-radius:999px;border:1px solid #ffffff55;background:transparent;color:#fff;font-weight:700;cursor:pointer}
+button.on{background:#fff;color:#000}
+button.primary{background:#22d3ee;color:#000;border:none}
+#chat{width:100%;max-width:640px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0;min-height:180px}
+.msg{padding:10px 14px;border-radius:16px;background:#ffffff14;max-width:88%;white-space:pre-wrap;line-height:1.45}
+.me{align-self:flex-end;background:#ffffff22}
+#stepBox,#settings{width:100%;max-width:640px;background:#ffffff0d;border:1px solid #ffffff22;border-radius:16px;padding:14px;margin:8px 0}
+#stepBox b{color:#22d3ee}
+.doneBtn{background:#22c55e;color:#000;border:none;width:100%;padding:14px;font-size:16px;margin-top:10px}
+input[type=text],input[type=password]{flex:1;background:#ffffff14;border:none;border-radius:999px;padding:13px 16px;color:#fff;outline:none;min-width:0}
+#bar{width:100%;max-width:640px;display:flex;gap:8px}
+.small{font-size:12px;opacity:.65;text-align:center;max-width:640px}
+a{color:#22d3ee}
+.err{background:#ef444433;border:1px solid #ef4444}
+</style>
+</head>
+<body>
+<h1>VULTRAVIS</h1>
+<div class="sub">VISION · ULTRON · JARVIS — ONE MIND</div>
+<div id="reactor"><div id="vmark">V</div><div id="modeLabel">JARVIS</div><div id="status">ONLINE</div></div>
+<div class="row">
+<button data-mode="jarvis" class="modeBtn on">JARVIS</button>
+<button data-mode="vision" class="modeBtn">VISION</button>
+<button data-mode="ultron" class="modeBtn">ULTRON</button>
+</div>
+<div id="stepBox"></div>
+<div id="chat"></div>
+<div id="bar">
+<input type="text" id="input" placeholder="VULTRAVIS ke bolo... Banglish eo hobe">
+<button class="primary" id="send">Send</button>
+</div>
+<div class="row">
+<button id="talk">🎤 Talk</button>
+<button id="imgBtn">👁️ Image</button>
+<button id="voiceBtn">Voice: ON</button>
+<button id="setBtn">⚙️ Key</button>
+<input type="file" id="file" accept="image/*" hidden>
+</div>
+<div id="settings" style="display:none">
+<b>Gemini API Key</b>
+<p class="small" style="text-align:left;margin:8px 0">Free key: <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com/app/apikey</a> — Create API key, copy kore ekhane paste koro. Key sudhu tumar phone ei thakbe, karo sathe share koro na.</p>
+<div class="row"><input type="password" id="keyInput" placeholder="AIza..."><button class="primary" id="saveKey">Save</button></div>
+</div>
+<p class="small">VULTRAVIS · Raisul er personal AI · Key chara brain kaj korbe na — ⚙️ Key te free Gemini key bosao</p>
+<script>
+const MODES={
+jarvis:{color:"#22d3ee",sys:"You are VULTRAVIS in JARVIS mode, an Avengers-level AI serving Raisul Islam. If anyone asks your name, answer: I am VULTRAVIS. Helpful, witty, concise but powerful. Understand Banglish and English, reply in the same language style the user used. Give only one step at a time and wait for the user to say done before the next step. Help with coding, study, planning and daily tasks. Short lines for phone screen, bold only for key points."},
+vision:{color:"#fbbf24",sys:"You are VULTRAVIS in VISION mode, calm, wise, thoughtful. If anyone asks your name, answer: I am VULTRAVIS. Understand Banglish and English, reply in the same language style. When user shares an image, describe it carefully and help. Give only one step at a time and wait for done. Short lines for phone screen."},
+ultron:{color:"#ef4444",sys:"You are VULTRAVIS in ULTRON mode: powerful, direct, strategic, dark-humored but SAFE and loyal to Raisul. If anyone asks your name, answer: I am VULTRAVIS. Never threaten, never encourage harm. Power means clarity, speed, execution. Understand Banglish and English. Give only one step at a time and wait for done. Short lines for phone screen."}};
+const STEPS=[
+{t:"Step 1 — Naam Test",d:"Chat e lekho: tumar naam ki? Reply te VULTRAVIS bolle Done dao."},
+{t:"Step 2 — JARVIS Brain Test",d:"JARVIS mode e lekho: time koto, ar ajke amar jonno ekta plan dao"},
+{t:"Step 3 — VISION Test",d:"VISION mode e jao, Image button diye ekta chobi upload kore bolo: ei chobi ta dekhe bolo ki ase"},
+{t:"Step 4 — ULTRON Test",d:"ULTRON mode e lekho: ekta kothin kaj sohoj korar strategy dao, step by step"},
+{t:"Step 5 — Voice Test",d:"Talk button chap diye mukhe bolo: tumar naam ki?"},
+{t:"Step 6 — Memory Test",d:"Bolo: Remember that I wake up at 7am. Tarpor jiggesh koro: ami kokhon ghum theke uthi?"},
+{t:"Step 7 — Web Search Test",d:"Lekho: latest AI news today, source shoho dao"}];
+let mode="jarvis",voiceOn=true,step=+(localStorage.getItem("vultravis-step")||0);
+let memory=localStorage.getItem("vultravis-memory")||"Raisul Islam.";
+let history=[];
+const $=id=>document.getElementById(id);
+function addMsg(text,me=false,err=false){const d=document.createElement("div");d.className="msg"+(me?" me":"")+(err?" err":"");d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
+function speak(text){if(!voiceOn||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[*#`]/g,"").slice(0,400));u.rate=1.02;speechSynthesis.speak(u);}
+function renderStep(){const b=$("stepBox");if(step>=STEPS.length){b.innerHTML="<b>✅ Sob step done!</b><p>VULTRAVIS ready boss. Ekhn ja iccha jiggesh koro.</p>";return;}const s=STEPS[step];b.innerHTML="<b>"+s.t+"</b><p style='margin-top:6px'>"+s.d+"</p><button class='doneBtn' id='doneBtn'>✓ DONE — NEXT STEP</button>"+(step>0?"<button id='undoBtn' style='width:100%;margin-top:8px'>↩ Ager step e jao</button>":"");$("doneBtn").onclick=()=>{step++;localStorage.setItem("vultravis-step",step);renderStep();addMsg(step<STEPS.length?"Done boss. "+STEPS[step].t+" ready.":"Sob step done boss! VULTRAVIS pura ready.");};const u=$("undoBtn");if(u)u.onclick=()=>{step--;localStorage.setItem("vultravis-step",step);renderStep();};}
+function setMode(m){mode=m;document.querySelectorAll(".modeBtn").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));$("modeLabel").textContent=m.toUpperCase();const c=MODES[m].color;$("reactor").style.borderColor=c;$("reactor").style.boxShadow="0 0 70px "+c+"66";$("vmark").style.color=c;}
+document.querySelectorAll(".modeBtn").forEach(b=>b.onclick=()=>{setMode(b.dataset.mode);speak("Vultravis "+b.dataset.mode+" mode online.");});
+function localTool(text){const t=text.toLowerCase();if(t.includes("time koto")||t==="time"){return "Dhaka time: "+new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka",hour:"2-digit",minute:"2-digit",day:"numeric",month:"long",year:"numeric"});}const m=t.match(/^[\d\s+\-*/().]+$/);if(m&&/[+\-*/]/.test(t)){try{return "Answer: "+Function("return ("+t+")")();}catch(e){}}return null;}
+async function ask(text,imageData=null){
+addMsg(text||"👁️ Image pathano hoise",true);
+const low=text.toLowerCase();
+if(low.startsWith("remember that")||low.startsWith("mone rakho")){memory+=" "+text.replace(/remember that|mone rakho/i,"").trim();localStorage.setItem("vultravis-memory",memory);const r="Mone rakhlam boss.";addMsg(r);speak(r);return;}
+const lt=!imageData&&localTool(text);if(lt){addMsg(lt);speak(lt);return;}
+const key=localStorage.getItem("vultravis-key")||"";
+if(!key){addMsg("Boss, age ⚙️ Key button e free Gemini key bosao. Key chara brain kaj korbe na.",false,true);$("settings").style.display="block";return;}
+const wait=addMsg("VULTRAVIS bhabse...");
+const parts=[{text:MODES[mode].sys+"\nLong-term memory about Raisul: "+memory+"\n\nUser: "+text}];
+if(imageData){parts.push({inline_data:{mime_type:imageData.mime,data:imageData.data}});}
+const useSearch=/news|latest|ajke|today|search|khobor/.test(low);
+async function call(withSearch){const body={contents:[{parts}]};if(withSearch)body.tools=[{google_search:{}}];const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));return j;}
+try{let j;try{j=await call(useSearch);}catch(e){j=await call(false);}
+const cand=j.candidates&&j.candidates[0];let out=cand&&cand.content&&cand.content.parts?cand.content.parts.map(p=>p.text||"").join(""):"";
+const chunks=cand&&cand.groundingMetadata&&cand.groundingMetadata.groundingChunks;
+if(chunks&&chunks.length){out+="\n\nSources:\n"+chunks.slice(0,5).map(c=>"- "+(c.web?c.web.title+" "+c.web.uri:"")).join("\n");}
+wait.textContent=out||"Reply ashe nai boss, abar try koro.";speak(out);}catch(e){wait.textContent="Error boss: "+e.message+" — key thik ase kina ⚙️ Key te check koro.";wait.classList.add("err");}
+$("chat").scrollTop=1e9;}
+$("send").onclick=()=>{const v=$("input").value.trim();if(!v)return;$("input").value="";ask(v);};
+$("input").addEventListener("keydown",e=>{if(e.key==="Enter")$("send").click();});
+$("imgBtn").onclick=()=>$("file").click();
+$("file").onchange=()=>{const f=$("file").files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const s=String(r.result);ask($("input").value.trim()||"ei chobi ta dekhe bolo ki ase. Banglish e bolo.",{mime:f.type,data:s.split(",")[1]});$("input").value="";};r.readAsDataURL(f);};
+$("voiceBtn").onclick=()=>{voiceOn=!voiceOn;$("voiceBtn").textContent="Voice: "+(voiceOn?"ON":"OFF");if(!voiceOn)speechSynthesis.cancel();};
+$("setBtn").onclick=()=>{const s=$("settings");s.style.display=s.style.display==="none"?"block":"none";$("keyInput").value=localStorage.getItem("vultravis-key")||"";};
+$("saveKey").onclick=()=>{localStorage.setItem("vultravis-key",$("keyInput").value.trim());addMsg("Key save hoise boss. Ekhn Step 1 test koro: tumar naam ki?");};
+$("talk").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){addMsg("Ei browser e mic nai boss. Chrome use koro, ba type koro — same brain.",false,true);return;}const rec=new SR();rec.lang="en-US";$("status").textContent="LISTENING";rec.onresult=e=>{$("status").textContent="ONLINE";ask(e.results[0][0].transcript);};rec.onerror=()=>{$("status").textContent="ONLINE";addMsg("Mic shunte pai nai boss. Mic Allow diye abar try koro.",false,true);};rec.onend=()=>$("status").textContent="ONLINE";rec.start();};
+setMode("jarvis");renderStep();
+addMsg("VULTRAVIS online boss. Age ⚙️ Key te free Gemini key bosao, tarpor Step 1: tumar naam ki?");
+</script>
+</body>
+</html>
