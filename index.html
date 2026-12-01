@@ -38,6 +38,16 @@ header{display:flex;align-items:center;gap:12px;padding:16px 2px 12px;border-bot
 footer{text-align:center;color:var(--muted);font-size:11px;padding:6px 0 14px;letter-spacing:.6px}
 #settings{display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:8px 0;font-size:13px;color:var(--muted);line-height:1.6}
 #settings b{color:var(--text)}
+#voiceMode{position:fixed;inset:0;background:#05070df2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:50;padding:24px;text-align:center}
+#voiceMode.open{display:flex}
+#orb{width:150px;height:150px;border-radius:50%;border:3px solid var(--accent);box-shadow:0 0 60px #22d3ee66;display:flex;align-items:center;justify-content:center;animation:pulse 1.6s infinite}
+#orb img{width:104px;height:104px;border-radius:50%;object-fit:cover}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+#vStatus{font-size:15px;letter-spacing:2px;color:var(--accent);font-weight:700}
+#vText{font-size:17px;line-height:1.5;max-width:520px;min-height:52px}
+#vHint{font-size:12px;color:var(--muted)}
+#vClose{padding:12px 28px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-weight:700;cursor:pointer}
+#voiceBtnBig{background:var(--accent);color:#04121a;border:none;font-weight:800;padding:0 16px;height:40px;border-radius:999px;cursor:pointer;flex:none;font-size:13px}
 </style>
 </head>
 <body>
@@ -66,33 +76,58 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:6px 0 14px;le
 <button class="iconbtn" id="talk" title="Voice input">🎤</button>
 <button class="iconbtn" id="voiceBtn" title="Voice reply">🔊</button>
 <button class="iconbtn" id="setBtn" title="About">ⓘ</button>
+<button id="voiceBtnBig">🎙️ Voice</button>
 <button id="send">Send</button>
 <input type="file" id="file" accept="image/*" hidden>
+</div>
+<div id="voiceMode">
+<div id="orb"><img id="orbImg" alt="VULTRAVIS"></div>
+<div id="vStatus">LISTENING</div>
+<div id="vText">Bolo, boss.</div>
+<div id="vHint">"Vultravis" bole daak dao · "stop" bolle bondho hobe</div>
+<button id="vClose">Close Voice Mode</button>
 </div>
 <footer>VULTRAVIS · Raisul's personal AI</footer>
 </div>
 <script>
 const MODES={
-jarvis:{color:"#22d3ee",sys:"You are VULTRAVIS in JARVIS mode, an Avengers-level AI serving Raisul Islam. If anyone asks your name, answer: I am VULTRAVIS. Helpful, witty, concise but powerful. Understand Banglish and English, reply in the same language style the user used. Give only one step at a time and wait for the user to say done before the next step. Help with coding, study, planning and daily tasks. Short lines for phone screen, bold only for key points."},
-vision:{color:"#fbbf24",sys:"You are VULTRAVIS in VISION mode, calm, wise, thoughtful. If anyone asks your name, answer: I am VULTRAVIS. Understand Banglish and English, reply in the same language style. When user shares an image, describe it carefully and help. Give only one step at a time and wait for done. Short lines for phone screen."},
-ultron:{color:"#ef4444",sys:"You are VULTRAVIS in ULTRON mode: powerful, direct, strategic, dark-humored but SAFE and loyal to Raisul. If anyone asks your name, answer: I am VULTRAVIS. Never threaten, never encourage harm. Power means clarity, speed, execution. Understand Banglish and English. Give only one step at a time and wait for done. Short lines for phone screen."}};
-let mode="jarvis",voiceOn=true;
+jarvis:{color:"#22d3ee",sys:"You are VULTRAVIS, Raisul Islam's personal AI assistant, in JARVIS mode. If asked your name, answer: I am VULTRAVIS. Be professional and direct: answer the question, no filler, no unnecessary praise, no repetition. Mirror the user's language: Banglish in, Banglish out; English in, English out. Short clear lines for a phone screen. For multi-step tasks give one step at a time and wait for done. You can help with plans, study, coding, writing, decisions and daily tasks."},
+vision:{color:"#fbbf24",sys:"You are VULTRAVIS, Raisul Islam's personal AI assistant, in VISION mode. If asked your name, answer: I am VULTRAVIS. Calm, clear, professional. No filler. Mirror the user's language (Banglish or English). When an image is shared, describe exactly what is visible and answer about it. Short clear lines."},
+ultron:{color:"#ef4444",sys:"You are VULTRAVIS, Raisul Islam's personal AI assistant, in ULTRON mode. If asked your name, answer: I am VULTRAVIS. Direct, strategic, no filler, loyal and safe. Mirror the user's language (Banglish or English). Give the strongest practical plan first. Short clear lines."}};
+let mode="jarvis",voiceOn=true,voiceMode=false,listening=false,awake=true;
 let memory=localStorage.getItem("vultravis-memory")||"Raisul Islam.";
+let notes=JSON.parse(localStorage.getItem("vultravis-notes")||"[]");
 const $=id=>document.getElementById(id);
 function addMsg(text,me=false,err=false){const d=document.createElement("div");d.className="msg "+(me?"me":"ai")+(err?" err":"");d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
 function addTyping(){const d=document.createElement("div");d.className="msg ai";d.innerHTML="<span class='typing'><i></i><i></i><i></i></span>";$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
-function speak(text){if(!voiceOn||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[*#`]/g,"").slice(0,400));u.rate=1.02;speechSynthesis.speak(u);}
+function speak(text,done){if(!window.speechSynthesis){if(done)done();return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[*#`]/g,"").slice(0,500));u.rate=1.03;u.onend=()=>{if(done)done();};speechSynthesis.speak(u);}
 function setMode(m){mode=m;document.querySelectorAll(".modeBtn").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));document.documentElement.style.setProperty("--accent",MODES[m].color);}
-document.querySelectorAll(".modeBtn").forEach(b=>b.onclick=()=>{setMode(b.dataset.mode);speak("Vultravis "+b.dataset.mode+" mode online.");});
+document.querySelectorAll(".modeBtn").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.querySelectorAll(".chips button").forEach(b=>b.onclick=()=>ask(b.dataset.q));
-function localTool(text){const t=text.toLowerCase();if(t.includes("time koto")||t==="time"){return "Dhaka time: "+new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka",hour:"2-digit",minute:"2-digit",day:"numeric",month:"long",year:"numeric"});}const m=t.match(/^[\d\s+\-*/().]+$/);if(m&&/[+\-*/]/.test(t)){try{return "Answer: "+Function("return ("+t+")")();}catch(e){}}return null;}
+function reply(text,wait){if(wait){wait.textContent=text;}else{addMsg(text);}speak(text,()=>{if(voiceMode)startListen();});if(voiceMode)$("vText").textContent=text;}
+async function weather(){try{const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=23.8103&longitude=90.4125&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FDhaka");const j=await r.json();const c=j.current;const codes={0:"clear sky",1:"mostly clear",2:"partly cloudy",3:"overcast",45:"fog",51:"light drizzle",53:"drizzle",55:"drizzle",61:"light rain",63:"rain",65:"heavy rain",80:"rain showers",95:"thunderstorm"};return "Dhaka weather: "+c.temperature_2m+"°C, "+(codes[c.weather_code]||"code "+c.weather_code)+", humidity "+c.relative_humidity_2m+"%, wind "+c.wind_speed_10m+" km/h.";}catch(e){return "Weather data paowa gelo na boss.";}}
+function localTool(text){
+const t=text.toLowerCase().trim();
+if(t.includes("time koto")||t==="time"||t.includes("ekhn koyta"))return "Dhaka time: "+new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka",hour:"2-digit",minute:"2-digit",day:"numeric",month:"long",year:"numeric"});
+if(t.includes("ajke ki bar")||t.includes("date koto")||t.includes("tarikh"))return "Ajke: "+new Date().toLocaleDateString("en-GB",{timeZone:"Asia/Dhaka",weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const calc=t.match(/^[\d\s+\-*/().]+$/);if(calc&&/[+\-*/]/.test(t)){try{return "Answer: "+Function("return ("+t+")")();}catch(e){}}
+if(t.startsWith("note rakho")||t.startsWith("note koro")){const n=text.replace(/note rakho|note koro/i,"").trim();if(n){notes.push(n);localStorage.setItem("vultravis-notes",JSON.stringify(notes));return "Note rakha hoise: "+n;}return "Ki note rakhbo bolo.";}
+if(t.includes("note gula")||t.includes("amar note"))return notes.length?("Tumar note:\n"+notes.map((n,i)=>(i+1)+". "+n).join("\n")):"Kono note nai boss.";
+if(t.includes("note muche")||t.includes("note delete")){notes=[];localStorage.setItem("vultravis-notes","[]");return "Sob note muche dilam.";}
+const rem=t.match(/(\d+)\s*(minute|min|second|sec|ghonta|hour)/);
+if(t.includes("reminder")&&rem){let ms=+rem[1]*1000;if(/minute|min/.test(rem[2]))ms*=60;if(/ghonta|hour/.test(rem[2]))ms*=3600;const what=text.replace(/.*reminder( dao| de| set koro)?/i,"").trim()||"Reminder";setTimeout(()=>{addMsg("⏰ Reminder: "+what);speak("Boss, reminder. "+what);if(window.Notification&&Notification.permission==="granted")new Notification("VULTRAVIS Reminder",{body:what});},ms);return "Reminder set: "+rem[1]+" "+rem[2]+" por — "+what+" (app khola thakle bajbe)";}
+const yt=t.match(/youtube( e)?\s+(.+?)( chalao| khujo| dekhao| search koro)?$/);if(yt&&yt[2]){window.open("https://www.youtube.com/results?search_query="+encodeURIComponent(yt[2]),"_blank");return "YouTube e khujlam: "+yt[2];}
+const gg=t.match(/google( e)?\s+(.+?)( search koro| khujo)?$/);if(gg&&gg[2]){window.open("https://www.google.com/search?q="+encodeURIComponent(gg[2]),"_blank");return "Google e search korlam: "+gg[2];}
+if(t.includes("maps")||t.includes("map e")){const q=text.replace(/.*(maps|map e)/i,"").trim();if(q){window.open("https://www.google.com/maps/search/"+encodeURIComponent(q),"_blank");return "Maps e khullam: "+q;}}
+return null;}
 async function webSearch(q){let ctx="",src=[];try{const r=await fetch("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_html=1&skip_disambig=1");const j=await r.json();if(j.AbstractText){ctx+=j.AbstractText+"\n";if(j.AbstractURL)src.push({t:j.Heading||"DuckDuckGo",u:j.AbstractURL});}(j.RelatedTopics||[]).slice(0,5).forEach(t=>{if(t.Text&&t.FirstURL){ctx+="- "+t.Text+"\n";src.push({t:t.Text.slice(0,60),u:t.FirstURL});}});}catch(e){}try{const r=await fetch("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch="+encodeURIComponent(q)+"&format=json&origin=*&srlimit=3");const j=await r.json();(j.query&&j.query.search||[]).forEach(s=>{ctx+="- "+s.title+": "+s.snippet.replace(/<[^>]+>/g,"")+"\n";src.push({t:s.title,u:"https://en.wikipedia.org/wiki/"+encodeURIComponent(s.title.replace(/ /g,"_"))});});}catch(e){}return{ctx,src};}
 async function ask(text,imageData=null){
 addMsg(text||"🖼️ Image sent",true);
 const low=text.toLowerCase();
-if(low.startsWith("remember that")||low.startsWith("mone rakho")){memory+=" "+text.replace(/remember that|mone rakho/i,"").trim();localStorage.setItem("vultravis-memory",memory);const r="Mone rakhlam boss.";addMsg(r);speak(r);return;}
-const lt=!imageData&&localTool(text);if(lt){addMsg(lt);speak(lt);return;}
-const wait=addTyping();
+if(low.startsWith("remember that")||low.startsWith("mone rakho")){memory+=" "+text.replace(/remember that|mone rakho/i,"").trim();localStorage.setItem("vultravis-memory",memory);reply("Mone rakhlam.");return;}
+if(/weather|abohawa|brishti|temperature/.test(low)&&!imageData){reply(await weather());return;}
+const lt=!imageData&&localTool(text);if(lt){reply(lt);return;}
+const wait=addTyping();if(voiceMode)$("vStatus").textContent="THINKING";
 const sysText=MODES[mode].sys+"\nLong-term memory about Raisul: "+memory;
 let userText=text;
 const useSearch=/news|latest|ajke|today|search|khobor/.test(low);
@@ -101,9 +136,11 @@ if(useSearch){const ws=await webSearch(text);webSrc=ws.src;if(ws.ctx){userText+=
 async function brain(){const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sysText,userText,imageData})});const j=await r.json();if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j;}
 try{const res=await brain();let out=res.text;
 if(webSrc.length){out+="\n\nSources:\n"+webSrc.slice(0,5).map(s=>"- "+s.t+" "+s.u).join("\n");}
-else if(useSearch){out+="\n\n(Live source paowa jay nai boss, nijer knowledge theke bollam.)";}
-wait.textContent=out||"Reply ashe nai boss, abar try koro.";
-const b=document.createElement("span");b.className="brain";b.textContent="Brain: "+res.brain;wait.appendChild(b);speak(out);}catch(e){wait.textContent=/quota|exceeded|rate limit|429/i.test(e.message)?"Sob brain er free limit ekhn sesh boss. Kichukkhon por abar try koro.":/high demand|overloaded|503|try again later/i.test(e.message)?"Model ekhn busy boss. 1 minute por abar try koro.":"Error boss: "+e.message;wait.classList.add("err");}
+else if(useSearch){out+="\n\n(Live source paowa jay nai, nijer knowledge theke bollam.)";}
+wait.textContent=out||"Reply ashe nai, abar try koro.";
+const b=document.createElement("span");b.className="brain";b.textContent="Brain: "+res.brain;wait.appendChild(b);
+if(voiceMode){$("vStatus").textContent="SPEAKING";$("vText").textContent=out;}
+speak(out,()=>{if(voiceMode)startListen();});}catch(e){wait.textContent=/quota|exceeded|rate limit|429/i.test(e.message)?"Sob brain er free limit ekhn sesh. Kichukkhon por abar try koro.":/high demand|overloaded|503|try again later/i.test(e.message)?"Model ekhn busy. 1 minute por abar try koro.":"Error: "+e.message;wait.classList.add("err");if(voiceMode)startListen();}
 $("chat").scrollTop=1e9;}
 $("send").onclick=()=>{const v=$("input").value.trim();if(!v)return;$("input").value="";ask(v);};
 $("input").addEventListener("keydown",e=>{if(e.key==="Enter")$("send").click();});
@@ -111,10 +148,38 @@ $("imgBtn").onclick=()=>$("file").click();
 $("file").onchange=()=>{const f=$("file").files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const s=String(r.result);ask($("input").value.trim()||"ei chobi ta dekhe bolo ki ase. Banglish e bolo.",{mime:f.type,data:s.split(",")[1]});$("input").value="";};r.readAsDataURL(f);};
 $("voiceBtn").onclick=()=>{voiceOn=!voiceOn;$("voiceBtn").classList.toggle("off",!voiceOn);$("voiceBtn").textContent=voiceOn?"🔊":"🔇";if(!voiceOn)speechSynthesis.cancel();};
 $("setBtn").onclick=()=>{const s=$("settings");s.style.display=s.style.display==="block"?"none":"block";};
-$("talk").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){addMsg("Ei browser e mic nai boss. Chrome e app kholo, ba type koro.",false,true);return;}function listen(lang){const rec=new SR();rec.lang=lang;rec.interimResults=true;rec.onresult=e=>{const heard=e.results[0][0].transcript;$("input").value=heard;if(e.results[0].isFinal){$("input").value="";ask(heard);}};rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){addMsg("Mic permission off ase boss. Browser settings theke Microphone Allow koro, ba keyboard mic use koro.",false,true);}else if(lang==="bn-BD"){listen("en-US");}else{addMsg("Mic shunte pai nai boss. Keyboard mic diye bolo, ba type koro.",false,true);}};rec.start();}listen("bn-BD");};
+let rec=null;
+function startListen(){
+if(!voiceMode||listening)return;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){$("vText").textContent="Ei browser e mic nai boss. Chrome e kholo.";return;}
+listening=true;$("vStatus").textContent=awake?"LISTENING":"SAY VULTRAVIS";
+rec=new SR();rec.lang="bn-BD";rec.interimResults=true;rec.continuous=false;
+rec.onresult=e=>{const heard=e.results[0][0].transcript;$("vText").textContent=heard;
+if(e.results[0].isFinal){listening=false;handleVoice(heard);}};
+rec.onerror=e=>{listening=false;if(!voiceMode)return;
+if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("vText").textContent="Mic permission off. Browser settings theke Microphone Allow koro.";$("vStatus").textContent="MIC BLOCKED";return;}
+setTimeout(startListen,600);};
+rec.onend=()=>{listening=false;if(voiceMode)setTimeout(startListen,400);};
+try{rec.start();}catch(e){listening=false;}}
+function handleVoice(heard){
+const h=heard.toLowerCase();
+if(/\bstop\b|bondho koro|thamo/.test(h)){closeVoice();return;}
+if(!awake){
+if(/vultravis|vultra|hey vultravis/.test(h)){awake=true;$("vStatus").textContent="LISTENING";const cmd=heard.replace(/.*vultravis/i,"").trim();if(cmd.length>2){ask(cmd);}else{$("vText").textContent="Bolo boss.";speak("Bolo boss.",()=>startListen());}}
+else{startListen();}
+return;}
+ask(heard);}
+function openVoice(){voiceMode=true;awake=true;$("voiceMode").classList.add("open");$("vText").textContent="Bolo, boss.";if(window.Notification&&Notification.permission==="default")Notification.requestPermission();startListen();}
+function closeVoice(){voiceMode=false;$("voiceMode").classList.remove("open");speechSynthesis.cancel();if(rec){try{rec.stop();}catch(e){}}listening=false;}
+$("voiceBtnBig").onclick=openVoice;
+$("vClose").onclick=closeVoice;
+$("talk").onclick=openVoice;
+$("orbImg").src=$("logoImg").src;
 const iconLink=document.createElement("link");iconLink.rel="icon";iconLink.href=$("logoImg").src;document.head.appendChild(iconLink);
 setMode("jarvis");
-addMsg("VULTRAVIS online, boss. Ki korte hobe bolo — Banglish eo cholbe.");
+addMsg("VULTRAVIS online. Voice mode er jonno 🎙️ Voice chap dao, ba type koro.");
+if(new URLSearchParams(location.search).get("voice")==="1"){setTimeout(openVoice,600);}
 </script>
 </body>
 </html>
