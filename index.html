@@ -50,23 +50,15 @@ a{color:#22d3ee}
 <button id="talk">🎤 Talk</button>
 <button id="imgBtn">👁️ Image</button>
 <button id="voiceBtn">Voice: ON</button>
-<button id="setBtn">⚙️ Key</button>
+<button id="setBtn">⚙️ Pro</button>
 <input type="file" id="file" accept="image/*" hidden>
 </div>
 <div id="settings" style="display:none">
-<b>Nonstop Brain Keys</b>
-<p class="small" style="text-align:left;margin:8px 0">Joto key diba, VULTRAVIS toto nonstop cholbe — ek brain er limit sesh hole nije arek brain e switch korbe. Key sudhu tumar phone ei thakbe, karo sathe share koro na.</p>
-<p class="small" style="text-align:left;margin:8px 0">1) Gemini (free): <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com/app/apikey</a></p>
-<div class="row"><input type="password" id="keyInput" placeholder="Gemini key AIza..."></div>
-<p class="small" style="text-align:left;margin:8px 0">2) Groq (free, dine 1000 request): <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a></p>
-<div class="row"><input type="password" id="groqInput" placeholder="Groq key gsk_..."></div>
-<p class="small" style="text-align:left;margin:8px 0">3) OpenRouter (free models): <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a></p>
-<div class="row"><input type="password" id="orInput" placeholder="OpenRouter key sk-or-..."></div>
-<p class="small" style="text-align:left;margin:8px 0">4) Mistral (free mode): <a href="https://console.mistral.ai/api-keys" target="_blank">console.mistral.ai/api-keys</a></p>
-<div class="row"><input type="password" id="mistralInput" placeholder="Mistral key"></div>
-<div class="row"><button class="primary" id="saveKey">Save Sob Key</button></div>
+<b>VULTRAVIS Pro Server</b>
+<p class="small" style="text-align:left;margin:8px 0">Boss, ekhn sob key server e lukano (Vercel Environment Variables). Phone e kono key bosano lagbe na — brain server thekei chole: Gemini, Groq, OpenRouter, Mistral.</p>
+<p class="small" style="text-align:left;margin:8px 0">Key bodlate hole Vercel → Settings → Environment Variables e jao, tarpor Redeploy dao.</p>
 </div>
-<p class="small">VULTRAVIS · Raisul er personal AI · Key chara brain kaj korbe na — ⚙️ Key te free Gemini key bosao</p>
+<p class="small">VULTRAVIS · Raisul er personal AI · Pro server brain · key server e safe</p>
 <script>
 const MODES={
 jarvis:{color:"#22d3ee",sys:"You are VULTRAVIS in JARVIS mode, an Avengers-level AI serving Raisul Islam. If anyone asks your name, answer: I am VULTRAVIS. Helpful, witty, concise but powerful. Understand Banglish and English, reply in the same language style the user used. Give only one step at a time and wait for the user to say done before the next step. Help with coding, study, planning and daily tasks. Short lines for phone screen, bold only for key points."},
@@ -97,36 +89,28 @@ addMsg(text||"👁️ Image pathano hoise",true);
 const low=text.toLowerCase();
 if(low.startsWith("remember that")||low.startsWith("mone rakho")){memory+=" "+text.replace(/remember that|mone rakho/i,"").trim();localStorage.setItem("vultravis-memory",memory);const r="Mone rakhlam boss.";addMsg(r);speak(r);return;}
 const lt=!imageData&&localTool(text);if(lt){addMsg(lt);speak(lt);return;}
-const keys={gemini:localStorage.getItem("vultravis-key")||"",groq:localStorage.getItem("vultravis-groq")||"",openrouter:localStorage.getItem("vultravis-openrouter")||"",mistral:localStorage.getItem("vultravis-mistral")||""};
-if(!keys.gemini&&!keys.groq&&!keys.openrouter&&!keys.mistral){addMsg("Boss, age ⚙️ Key button e ontoto ekta free key bosao. Key chara brain kaj korbe na.",false,true);$("settings").style.display="block";return;}
 const wait=addMsg("VULTRAVIS bhabse...");
 const sysText=MODES[mode].sys+"\nLong-term memory about Raisul: "+memory;
 let userText=text;
 const useSearch=/news|latest|ajke|today|search|khobor/.test(low);
 let webSrc=[];
 if(useSearch){wait.textContent="Web e khujtesi boss...";const ws=await webSearch(text);webSrc=ws.src;if(ws.ctx){userText+="\n\nLive web results:\n"+ws.ctx+"\nAnswer using these results and mention the sources.";}wait.textContent="VULTRAVIS bhabse...";}
-async function geminiCall(){const parts=[{text:sysText+"\n\nUser: "+userText}];if(imageData){parts.push({inline_data:{mime_type:imageData.mime,data:imageData.data}});}const body={contents:[{parts}]};const models=["gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"];let lastErr=null;for(const m of models){for(let attempt=0;attempt<3;attempt++){const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":keys.gemini},body:JSON.stringify(body)});const j=await r.json();if(r.ok){const cand=j.candidates&&j.candidates[0];const out=cand&&cand.content&&cand.content.parts?cand.content.parts.map(p=>p.text||"").join(""):"";if(out)return{text:out,brain:"Gemini "+m};}lastErr=new Error((j.error&&j.error.message)||("HTTP "+r.status));const msg=lastErr.message;if(r.status===401||r.status===403)throw lastErr;if(r.status===429||/quota|exceeded|rate limit/i.test(msg))break;if(/high demand|overloaded|503|try again later/i.test(msg)){await new Promise(res=>setTimeout(res,5000*(attempt+1)));continue;}if(/no longer available|not found|not supported/i.test(msg))break;throw lastErr;}}throw lastErr;}
-async function oaiCall(url,key,model){const content=imageData?[{type:"text",text:userText},{type:"image_url",image_url:{url:"data:"+imageData.mime+";base64,"+imageData.data}}]:userText;const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,messages:[{role:"system",content:sysText},{role:"user",content}]})});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));const out=j.choices&&j.choices[0]&&j.choices[0].message?j.choices[0].message.content:"";if(!out)throw new Error("empty reply");return out;}
-async function groqCall(){const models=imageData?["qwen/qwen3.8-27b","openai/gpt-oss-120b"]:["openai/gpt-oss-120b","openai/gpt-oss-20b","qwen/qwen3.8-27b"];let lastErr=null;for(const m of models){try{const out=await oaiCall("https://api.groq.com/openai/v1/chat/completions",keys.groq,m);return{text:out,brain:"Groq "+m};}catch(e){lastErr=e;}}throw lastErr;}
-async function openRouterCall(){const out=await oaiCall("https://openrouter.ai/api/v1/chat/completions",keys.openrouter,"openrouter/free");return{text:out,brain:"OpenRouter free"};}
-async function mistralCall(){const models=["mistral-small-latest","ministral-8b-latest"];let lastErr=null;for(const m of models){try{const out=await oaiCall("https://api.mistral.ai/v1/chat/completions",keys.mistral,m);return{text:out,brain:"Mistral "+m};}catch(e){lastErr=e;}}throw lastErr;}
-async function brain(){const chain=[];if(keys.gemini)chain.push(geminiCall);if(keys.groq)chain.push(groqCall);if(keys.openrouter)chain.push(openRouterCall);if(keys.mistral)chain.push(mistralCall);let lastErr=null;for(const fn of chain){try{return await fn();}catch(e){lastErr=e;}}throw lastErr||new Error("no brain key");}
+async function brain(){const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sysText,userText,imageData})});const j=await r.json();if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j;}
 try{const res=await brain();let out=res.text;
 if(webSrc.length){out+="\n\nSources:\n"+webSrc.slice(0,5).map(s=>"- "+s.t+" "+s.u).join("\n");}
 else if(useSearch){out+="\n\n(Live source paowa jay nai boss, nijer knowledge theke bollam.)";}
-wait.textContent=(out||"Reply ashe nai boss, abar try koro.")+"\n\n(Brain: "+res.brain+")";speak(out);}catch(e){wait.textContent=/quota|exceeded|rate limit|429/i.test(e.message)?"Sob brain er free limit ekhn sesh boss. Key thik ase — kichukkhon por abar try koro, ba ⚙️ Key te aro free key bosao nonstop er jonno.":/high demand|overloaded|503|try again later/i.test(e.message)?"Model ekhn busy boss (high demand). 1 minute por abar try koro.":"Error boss: "+e.message+" — ⚙️ Key te key gula check koro.";wait.classList.add("err");}
+wait.textContent=(out||"Reply ashe nai boss, abar try koro.")+"\n\n(Brain: "+res.brain+")";speak(out);}catch(e){wait.textContent=/quota|exceeded|rate limit|429/i.test(e.message)?"Sob brain er free limit ekhn sesh boss. Key thik ase — kichukkhon por abar try koro, server nijei porer brain try koreche.":/high demand|overloaded|503|try again later/i.test(e.message)?"Model ekhn busy boss (high demand). 1 minute por abar try koro.":"Error boss: "+e.message+" — Vercel Environment Variables e key gula check koro.";wait.classList.add("err");}
 $("chat").scrollTop=1e9;}
 $("send").onclick=()=>{const v=$("input").value.trim();if(!v)return;$("input").value="";ask(v);};
 $("input").addEventListener("keydown",e=>{if(e.key==="Enter")$("send").click();});
 $("imgBtn").onclick=()=>$("file").click();
 $("file").onchange=()=>{const f=$("file").files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const s=String(r.result);ask($("input").value.trim()||"ei chobi ta dekhe bolo ki ase. Banglish e bolo.",{mime:f.type,data:s.split(",")[1]});$("input").value="";};r.readAsDataURL(f);};
 $("voiceBtn").onclick=()=>{voiceOn=!voiceOn;$("voiceBtn").textContent="Voice: "+(voiceOn?"ON":"OFF");if(!voiceOn)speechSynthesis.cancel();};
-$("setBtn").onclick=()=>{const s=$("settings");s.style.display=s.style.display==="none"?"block":"none";$("keyInput").value=localStorage.getItem("vultravis-key")||"";$("groqInput").value=localStorage.getItem("vultravis-groq")||"";$("orInput").value=localStorage.getItem("vultravis-openrouter")||"";$("mistralInput").value=localStorage.getItem("vultravis-mistral")||"";};
-$("saveKey").onclick=()=>{localStorage.setItem("vultravis-key",$("keyInput").value.trim());localStorage.setItem("vultravis-groq",$("groqInput").value.trim());localStorage.setItem("vultravis-openrouter",$("orInput").value.trim());localStorage.setItem("vultravis-mistral",$("mistralInput").value.trim());addMsg("Sob key save hoise boss. Nonstop ready — ekhn chat e lekho: tumar naam ki?");};
+$("setBtn").onclick=()=>{const s=$("settings");s.style.display=s.style.display==="none"?"block":"none";};
 $("talk").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){addMsg("Ei browser e mic nai boss. Chrome e app kholo, ba type koro — same brain.",false,true);return;}function listen(lang){const rec=new SR();rec.lang=lang;rec.interimResults=true;$("status").textContent="LISTENING";rec.onresult=e=>{const heard=e.results[0][0].transcript;$("input").value=heard;if(e.results[0].isFinal){$("status").textContent="ONLINE";$("input").value="";ask(heard);}};rec.onerror=e=>{$("status").textContent="ONLINE";if(e.error==="not-allowed"||e.error==="service-not-allowed"){addMsg("Mic permission off ase boss. Chrome er address bar er lock icon chap diye Microphone Allow koro, tarpor Talk abar try koro.",false,true);}else if(lang==="bn-BD"){listen("en-US");}else{addMsg("Mic shunte pai nai boss. Chrome e app khule mic er kase clear kore bolo, ba type koro.",false,true);}};rec.onend=()=>{$("status").textContent="ONLINE";};rec.start();}listen("bn-BD");};
 const iconLink=document.createElement("link");iconLink.rel="icon";iconLink.href=$("logoImg").src;document.head.appendChild(iconLink);
 setMode("jarvis");renderStep();
-addMsg("VULTRAVIS online boss. Age ⚙️ Key te free Gemini key bosao, tarpor Step 1: tumar naam ki?");
+addMsg("VULTRAVIS Pro online boss. Step 1: tumar naam ki?");
 </script>
 </body>
 </html>
