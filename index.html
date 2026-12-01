@@ -93,7 +93,7 @@ const wait=addMsg("VULTRAVIS bhabse...");
 const parts=[{text:MODES[mode].sys+"\nLong-term memory about Raisul: "+memory+"\n\nUser: "+text}];
 if(imageData){parts.push({inline_data:{mime_type:imageData.mime,data:imageData.data}});}
 const useSearch=/news|latest|ajke|today|search|khobor/.test(low);
-async function call(withSearch){const body={contents:[{parts}]};if(withSearch)body.tools=[{google_search:{}}];const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));return j;}
+async function call(withSearch){const body={contents:[{parts}]};if(withSearch)body.tools=[{google_search:{}}];const models=["gemini-3.8-flash","gemini-3.7-flash"];let lastErr=null;for(const m of models){const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)});const j=await r.json();if(r.ok)return j;lastErr=new Error((j.error&&j.error.message)||("HTTP "+r.status));if(!/no longer available|not found|not supported/i.test(lastErr.message))throw lastErr;}throw lastErr;}
 try{let j;try{j=await call(useSearch);}catch(e){j=await call(false);}
 const cand=j.candidates&&j.candidates[0];let out=cand&&cand.content&&cand.content.parts?cand.content.parts.map(p=>p.text||"").join(""):"";
 const chunks=cand&&cand.groundingMetadata&&cand.groundingMetadata.groundingChunks;
