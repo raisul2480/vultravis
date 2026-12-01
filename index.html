@@ -16,7 +16,7 @@ header{display:flex;align-items:center;gap:12px;padding:16px 2px 12px;border-bot
 .dot{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);letter-spacing:1px}
 .dot i{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
 .modes{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;margin:14px 0 6px}
-.modes button{flex:1;padding:9px 0;border:none;border-radius:999px;background:transparent;color:var(--muted);font-weight:700;font-size:13px;letter-spacing:1px;cursor:pointer}
+.modes button{flex:1;padding:9px 0;border:none;border-radius:999px;background:transparent;color:var(--muted);font-weight:700;font-size:12px;letter-spacing:.5px;cursor:pointer}
 .modes button.on{background:var(--accent);color:#04121a}
 #chat{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 2px;min-height:200px}
 .msg{padding:11px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);max-width:86%;white-space:pre-wrap;line-height:1.5;font-size:15px}
@@ -61,14 +61,15 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:6px 0 14px;le
 <button data-mode="jarvis" class="modeBtn on">JARVIS</button>
 <button data-mode="vision" class="modeBtn">VISION</button>
 <button data-mode="ultron" class="modeBtn">ULTRON</button>
+<button data-mode="creator" class="modeBtn">CREATOR</button>
 </div>
-<div id="settings"><b>VULTRAVIS Altron V1</b><br>Server brain active — Gemini, Groq, OpenRouter, Mistral. Voice: ElevenLabs server voice, credit sesh ba setup na thakle browser voice fallback. Keys are stored securely on the server.<br><span id="voiceState">Voice: checking...</span></div>
+<div id="settings"><b>VULTRAVIS Altron V1 · Step 3</b><br>Server brain: Gemini, Groq, OpenRouter, Mistral. Voice: ElevenLabs, fallback browser voice. Memory: "mone rakho ..." bolle mone rakhbe, "amar memory dekhao" bolle dekhabe.<br><span id="voiceState">Voice: checking...</span><br><span id="profileState">Memory: loading...</span></div>
 <div id="chat"></div>
 <div class="chips">
 <button data-q="tumar naam ki?">Tumar naam ki?</button>
-<button data-q="ajke amar jonno ekta plan dao">Ajker plan</button>
+<button data-q="video idea dao">🎬 Video idea</button>
+<button data-q="morning brief dao">🌅 Morning brief</button>
 <button data-q="latest AI news today, source shoho dao">Latest AI news</button>
-<button data-q="time koto">Time koto?</button>
 <button id="voiceTest">🎙️ Voice test</button>
 </div>
 <div class="composer">
@@ -94,10 +95,29 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:6px 0 14px;le
 const MODES={
 jarvis:{color:"#22d3ee",sys:"You are VULTRAVIS, Raisul Islam's personal AI assistant, in JARVIS mode. If asked your name, answer: I am VULTRAVIS. Be professional and direct: answer the question, no filler, no unnecessary praise, no repetition. Mirror the user's language: Banglish in, Banglish out; English in, English out. Short clear lines for a phone screen. For multi-step tasks give one step at a time and wait for done. You can help with plans, study, coding, writing, decisions and daily tasks."},
 vision:{color:"#fbbf24",sys:"You are VULTRAVIS, Raisul Islam's personal AI assistant, in VISION mode. If asked your name, answer: I am VULTRAVIS. Calm, clear, professional. No filler. Mirror the user's language (Banglish or English). When an image is shared, describe exactly what is visible and answer about it. Short clear lines."},
-ultron:{color:"#ef4444",sys:"You are VULTRAVIS, Raisul Islam's personal AI assistant, in ULTRON mode. If asked your name, answer: I am VULTRAVIS. Direct, strategic, no filler, loyal and safe. Mirror the user's language (Banglish or English). Give the strongest practical plan first. Short clear lines."}};
+ultron:{color:"#ef4444",sys:"You are VULTRAVIS, Raisul Islam's personal AI assistant, in ULTRON mode. If asked your name, answer: I am VULTRAVIS. Direct, strategic, no filler, loyal and safe. Mirror the user's language (Banglish or English). Give the strongest practical plan first. Short clear lines."},
+creator:{color:"#a78bfa",sys:"You are VULTRAVIS, Raisul Islam's personal AI assistant, in CREATOR mode, a YouTube growth coach. If asked your name, answer: I am VULTRAVIS. Mirror the user's language (Banglish or English). Use his saved channel name and niche from memory when available. For video ideas: give 3 ideas, each with a strong hook line, why it can work, and thumbnail text (max 4 words). For titles: give 5 title options, short and clickable, no clickbait lies. For scripts: Hook (first 5 seconds), main points, ending CTA. Keep lines short for a phone screen. Never promise views or income; give practical steps he can film with a phone."}};
 let mode="jarvis",voiceOn=true,voiceMode=false,listening=false,awake=true;
-let memory=localStorage.getItem("vultravis-memory")||"Raisul Islam.";
+let profile={name:"Raisul Islam",channel:"",niche:"",goal:"",note:""};
+try{const savedProfile=JSON.parse(localStorage.getItem("vultravis-profile")||"null");if(savedProfile)profile={...profile,...savedProfile};}catch(e){}
+const oldMemory=localStorage.getItem("vultravis-memory");
+if(oldMemory&&!profile.note&&oldMemory!=="Raisul Islam.")profile.note=oldMemory.replace(/^Raisul Islam\.?\s*/,"").trim();
+let chatHistory=[];
+try{chatHistory=JSON.parse(localStorage.getItem("vultravis-history")||"[]");}catch(e){chatHistory=[];}
 let notes=JSON.parse(localStorage.getItem("vultravis-notes")||"[]");
+function saveProfile(){localStorage.setItem("vultravis-profile",JSON.stringify(profile));localStorage.setItem("vultravis-memory",profileText());const el=document.getElementById("profileState");if(el)el.textContent="Memory: "+(profile.channel?("Channel: "+profile.channel+" · "):"")+(profile.niche?("Niche: "+profile.niche+" · "):"")+(profile.note?"note saved":"khali, mone rakho bolo");}
+function profileText(){const parts=["Name: "+(profile.name||"Raisul Islam")];if(profile.channel)parts.push("YouTube channel: "+profile.channel);if(profile.niche)parts.push("Niche: "+profile.niche);if(profile.goal)parts.push("Goal: "+profile.goal);if(profile.note)parts.push("Notes about Raisul: "+profile.note);return parts.join(". ");}
+function showProfile(){const lines=["🧠 Amar memory:","Naam: "+(profile.name||"Raisul Islam")];lines.push("Channel: "+(profile.channel||"set kora nai — bolo: mone rakho amar channel er naam ..."));lines.push("Niche: "+(profile.niche||"set kora nai — bolo: mone rakho amar niche ..."));if(profile.goal)lines.push("Goal: "+profile.goal);if(profile.note)lines.push("Note: "+profile.note);return lines.join("\n");}
+function parseProfileCommand(text){
+const t=text.trim();const low=t.toLowerCase();
+let m=low.match(/channel( er)? (naam|name) (.+)$/);if(m)return{field:"channel",value:t.slice(low.indexOf(m[3])).trim()};
+m=low.match(/amar channel (.+)$/);if(m&&/mone rakho|remember/.test(low))return{field:"channel",value:t.slice(low.indexOf(m[1])).trim()};
+m=low.match(/niche (.+)$/);if(m)return{field:"niche",value:t.slice(low.indexOf(m[1])).trim()};
+m=low.match(/amar goal (.+)$/);if(m)return{field:"goal",value:t.slice(low.indexOf(m[1])).trim()};
+m=low.match(/amar naam (.+)$/);if(m&&/mone rakho|remember/.test(low))return{field:"name",value:t.slice(low.indexOf(m[1])).trim()};
+return null;}
+function historyText(){if(!chatHistory.length)return"";return "\nRecent conversation (context only, answer the new message):\n"+chatHistory.slice(-12).map(h=>(h.r==="u"?"Raisul: ":"VULTRAVIS: ")+String(h.t).slice(0,400)).join("\n");}
+function pushHistory(role,text){chatHistory.push({r:role,t:String(text).slice(0,600)});chatHistory=chatHistory.slice(-24);try{localStorage.setItem("vultravis-history",JSON.stringify(chatHistory));}catch(e){}}
 const $=id=>document.getElementById(id);
 function addMsg(text,me=false,err=false){const d=document.createElement("div");d.className="msg "+(me?"me":"ai")+(err?" err":"");d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
 function addTyping(){const d=document.createElement("div");d.className="msg ai";d.innerHTML="<span class='typing'><i></i><i></i><i></i></span>";$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
@@ -144,19 +164,43 @@ if(t.includes("note gula")||t.includes("amar note"))return notes.length?("Tumar 
 if(t.includes("note muche")||t.includes("note delete")){notes=[];localStorage.setItem("vultravis-notes","[]");return "Sob note muche dilam.";}
 const rem=t.match(/(\d+)\s*(minute|min|second|sec|ghonta|hour)/);
 if(t.includes("reminder")&&rem){let ms=+rem[1]*1000;if(/minute|min/.test(rem[2]))ms*=60;if(/ghonta|hour/.test(rem[2]))ms*=3600;const what=text.replace(/.*reminder( dao| de| set koro)?/i,"").trim()||"Reminder";setTimeout(()=>{addMsg("⏰ Reminder: "+what);speak("Boss, reminder. "+what);if(window.Notification&&Notification.permission==="granted")new Notification("VULTRAVIS Reminder",{body:what});},ms);return "Reminder set: "+rem[1]+" "+rem[2]+" por — "+what+" (app khola thakle bajbe)";}
-const yt=t.match(/youtube( e)?\s+(.+?)( chalao| khujo| dekhao| search koro)?$/);if(yt&&yt[2]){window.open("https://www.youtube.com/results?search_query="+encodeURIComponent(yt[2]),"_blank");return "YouTube e khujlam: "+yt[2];}
+const yt=t.match(/youtube( e)?\s+(.+?)( chalao| khujo| dekhao| search koro)?$/);if(yt&&yt[2]&&/(chalao|khujo|dekhao|search)/.test(t)){window.open("https://www.youtube.com/results?search_query="+encodeURIComponent(yt[2]),"_blank");return "YouTube e khujlam: "+yt[2];}
 const gg=t.match(/google( e)?\s+(.+?)( search koro| khujo)?$/);if(gg&&gg[2]){window.open("https://www.google.com/search?q="+encodeURIComponent(gg[2]),"_blank");return "Google e search korlam: "+gg[2];}
 if(t.includes("maps")||t.includes("map e")){const q=text.replace(/.*(maps|map e)/i,"").trim();if(q){window.open("https://www.google.com/maps/search/"+encodeURIComponent(q),"_blank");return "Maps e khullam: "+q;}}
 return null;}
 async function webSearch(q){let ctx="",src=[];try{const r=await fetch("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_html=1&skip_disambig=1");const j=await r.json();if(j.AbstractText){ctx+=j.AbstractText+"\n";if(j.AbstractURL)src.push({t:j.Heading||"DuckDuckGo",u:j.AbstractURL});}(j.RelatedTopics||[]).slice(0,5).forEach(t=>{if(t.Text&&t.FirstURL){ctx+="- "+t.Text+"\n";src.push({t:t.Text.slice(0,60),u:t.FirstURL});}});}catch(e){}try{const r=await fetch("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch="+encodeURIComponent(q)+"&format=json&origin=*&srlimit=3");const j=await r.json();(j.query&&j.query.search||[]).forEach(s=>{ctx+="- "+s.title+": "+s.snippet.replace(/<[^>]+>/g,"")+"\n";src.push({t:s.title,u:"https://en.wikipedia.org/wiki/"+encodeURIComponent(s.title.replace(/ /g,"_"))});});}catch(e){}return{ctx,src};}
+async function morningBrief(){
+const now=new Date();
+const dateLine=now.toLocaleDateString("en-GB",{timeZone:"Asia/Dhaka",weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const timeLine=now.toLocaleTimeString("en-GB",{timeZone:"Asia/Dhaka",hour:"2-digit",minute:"2-digit"});
+let brief="🌅 Morning brief — "+dateLine+", "+timeLine+"\n"+await weather();
+brief+="\n"+(notes.length?("📝 Tumar note ("+notes.length+"): "+notes.slice(-3).join(" · ")):"📝 Kono note nai.");
+try{
+const ws=await webSearch("latest AI and tech news today");
+if(ws.ctx){
+const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sysText:"You are VULTRAVIS. Summarize the news in 3 short Banglish lines for Raisul. No filler.",userText:"News results:\n"+ws.ctx,imageData:null})});
+const j=await r.json();
+if(r.ok&&j.text)brief+="\n📰 News:\n"+j.text;
+}
+}catch(e){}
+brief+="\nAjke ekta kaj bolo, plan baniye dei.";
+return brief;}
 async function ask(text,imageData=null){
 addMsg(text||"🖼️ Image sent",true);
 const low=text.toLowerCase();
-if(low.startsWith("remember that")||low.startsWith("mone rakho")){memory+=" "+text.replace(/remember that|mone rakho/i,"").trim();localStorage.setItem("vultravis-memory",memory);reply("Mone rakhlam.");return;}
-if(/weather|abohawa|brishti|temperature/.test(low)&&!imageData){reply(await weather());return;}
-const lt=!imageData&&localTool(text);if(lt){reply(lt);return;}
+if(!imageData&&(low.includes("amar memory dekhao")||low==="memory dekhao"||low.includes("memory ki ase"))){reply(showProfile());pushHistory("u",text);pushHistory("a",showProfile());return;}
+if(!imageData&&(low.includes("memory muche")||low.includes("memory delete"))){profile={name:"Raisul Islam",channel:"",niche:"",goal:"",note:""};saveProfile();reply("Memory muche dilam. Notun kore mone rakho bolo.");return;}
+if(!imageData){
+const pc=parseProfileCommand(text);
+if(pc&&pc.value){profile[pc.field]=pc.value.replace(/\s*mone rakho$/i,"").replace(/[?.!]+$/,"").trim();saveProfile();reply("Mone rakhlam. "+(pc.field==="channel"?"Channel: ":pc.field==="niche"?"Niche: ":pc.field==="goal"?"Goal: ":"Naam: ")+profile[pc.field]);pushHistory("u",text);return;}
+if(low.startsWith("remember that")||low.startsWith("mone rakho")){const fact=text.replace(/remember that|mone rakho/i,"").trim();if(fact){profile.note=(profile.note?profile.note+" ":"")+fact;saveProfile();reply("Mone rakhlam: "+fact);pushHistory("u",text);}else{reply("Ki mone rakhbo bolo.");}return;}
+if(/morning brief|sokal er brief|ajker brief/.test(low)){const waitB=addTyping();const brief=await morningBrief();reply(brief,waitB);pushHistory("u",text);pushHistory("a",brief);return;}
+}
+if(/weather|abohawa|brishti|temperature/.test(low)&&!imageData){const w=await weather();reply(w);pushHistory("u",text);pushHistory("a",w);return;}
+const lt=!imageData&&localTool(text);if(lt){reply(lt);pushHistory("u",text);pushHistory("a",lt);return;}
 const wait=addTyping();if(voiceMode)$("vStatus").textContent="THINKING";
-const sysText=MODES[mode].sys+"\nLong-term memory about Raisul: "+memory;
+const useCreator=/video idea|title dao|script dao|thumbnail|creator|youtube.*idea|idea dao/.test(low);
+const sysText=(useCreator?MODES.creator.sys:MODES[mode].sys)+"\nLong-term memory about Raisul: "+profileText()+historyText();
 let userText=text;
 const useSearch=/news|latest|ajke|today|search|khobor/.test(low);
 let webSrc=[];
@@ -168,6 +212,7 @@ else if(useSearch){out+="\n\n(Live source paowa jay nai, nijer knowledge theke b
 wait.textContent=out||"Reply ashe nai, abar try koro.";
 const b=document.createElement("span");b.className="brain";b.textContent="Brain: "+res.brain;wait.appendChild(b);
 if(voiceMode){$("vStatus").textContent="SPEAKING";$("vText").textContent=out;}
+pushHistory("u",text);pushHistory("a",out);
 speak(out,()=>{if(voiceMode)startListen();});}catch(e){wait.textContent=/quota|exceeded|rate limit|429/i.test(e.message)?"Sob brain er free limit ekhn sesh. Kichukkhon por abar try koro.":/high demand|overloaded|503|try again later/i.test(e.message)?"Model ekhn busy. 1 minute por abar try koro.":"Error: "+e.message;wait.classList.add("err");if(voiceMode)startListen();}
 $("chat").scrollTop=1e9;}
 $("send").onclick=()=>{const v=$("input").value.trim();if(!v)return;$("input").value="";ask(v);};
@@ -206,8 +251,9 @@ $("talk").onclick=openVoice;
 $("orbImg").src=$("logoImg").src;
 const iconLink=document.createElement("link");iconLink.rel="icon";iconLink.href=$("logoImg").src;document.head.appendChild(iconLink);
 setMode("jarvis");
+saveProfile();
 checkVoice();
-addMsg("VULTRAVIS Altron V1 online. Prothome 🎙️ Voice test chap dao, tarpor Voice mode ba type kore kotha bolo.");
+addMsg("VULTRAVIS Altron V1 Step 3 online. Test: 1) bolo: mone rakho amar channel er naam ... 2) 🎬 Video idea chap dao 3) 🌅 Morning brief chap dao.");
 if(new URLSearchParams(location.search).get("voice")==="1"){setTimeout(openVoice,600);}
 </script>
 </body>
